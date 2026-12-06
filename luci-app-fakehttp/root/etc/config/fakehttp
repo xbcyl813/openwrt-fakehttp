@@ -1,0 +1,142 @@
+config fakehttp 'config'
+	option enabled '0'
+	option direction 'both'
+	option ip_family 'dual'
+	option bypass_lan '1'
+	option exclude_ports '80, 22'
+	option log_enabled '0'
+	option silent '0'
+	option fw4_reload '1'
+	option skipfw '0'
+	option nohopest '0'
+	option fwmark '0x8000'
+	option nfqnum '512'
+	option repeat '2'
+	option ttl '3'
+	option fwmask '0'
+	option dynamic_pct '0'
+	option http_enabled '0'
+	option https_enabled '0'
+	option custom_enabled '0'
+
+# 预置 HTTP 混淆域名
+config template
+	option name '中国电信测速 (189)'
+	option type 'http'
+	option host 'speedtest.189.cn'
+	option active '0'
+
+config template
+	option name '天翼云盘'
+	option type 'http'
+	option host 'cloud.189.cn'
+	option active '0'
+
+config template
+	option name '湖北电信测速'
+	option type 'http'
+	option host 'speedtest.hb.189.cn'
+	option active '0'
+
+config template
+	option name 'Speedtest 中国'
+	option type 'http'
+	option host 'www.speedtest.cn'
+	option active '0'
+
+config template
+	option name 'Speedtest 国际'
+	option type 'http'
+	option host 'www.speedtest.net'
+	option active '0'
+
+config template
+	option name '百度网盘'
+	option type 'http'
+	option host 'pan.baidu.com'
+	option active '0'
+
+config template
+	option name '阿里云盘'
+	option type 'http'
+	option host 'aliyundrive.com'
+	option active '0'
+
+config template
+	option name '阿里盘'
+	option type 'http'
+	option host 'alipan.com'
+	option active '0'
+
+config template
+	option name '夸克网盘'
+	option type 'http'
+	option host 'pan.quark.cn'
+	option active '0'
+
+config template
+	option name '夸克云盘'
+	option type 'http'
+	option host 'drive.quark.cn'
+	option active '0'
+
+# 预置 HTTPS 混淆主机名
+config template
+	option name '中国电信测速 (189)'
+	option type 'https'
+	option host 'speedtest.189.cn'
+	option active '0'
+
+config template
+	option name '天翼云盘'
+	option type 'https'
+	option host 'cloud.189.cn'
+	option active '0'
+
+config template
+	option name '湖北电信测速'
+	option type 'https'
+	option host 'speedtest.hb.189.cn'
+	option active '0'
+
+config template
+	option name 'Speedtest 中国'
+	option type 'https'
+	option host 'www.speedtest.cn'
+	option active '0'
+
+config template
+	option name 'Speedtest 国际'
+	option type 'https'
+	option host 'www.speedtest.net'
+	option active '0'
+
+config template
+	option name '百度网盘'
+	option type 'https'
+	option host 'pan.baidu.com'
+	option active '0'
+
+config template
+	option name '阿里云盘'
+	option type 'https'
+	option host 'aliyundrive.com'
+	option active '0'
+
+config template
+	option name '阿里盘'
+	option type 'https'
+	option host 'alipan.com'
+	option active '0'
+
+config template
+	option name '夸克网盘'
+	option type 'https'
+	option host 'pan.quark.cn'
+	option active '0'
+
+config template
+	option name '夸克云盘'
+	option type 'https'
+	option host 'drive.quark.cn'
+	option active '0'
