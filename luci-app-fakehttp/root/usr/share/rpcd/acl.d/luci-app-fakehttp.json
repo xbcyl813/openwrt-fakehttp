@@ -1,0 +1,69 @@
+{
+	"luci-app-fakehttp": {
+		"description": "Grant access to FakeHTTP LuCI view and control actions",
+		"read": {
+			"uci": [
+				"fakehttp",
+				"network"
+			],
+			"file": {
+				"/usr/sbin/fakehttp-ctl": [
+					"exec"
+				],
+				"/bin/mkdir": [
+					"exec"
+				],
+				"/usr/bin/mkdir": [
+					"exec"
+				],
+				"/tmp/fakehttp.log": [
+					"read"
+				],
+				"/etc/fakehttp/payloads": [
+					"list"
+				]
+			},
+			"ubus": {
+				"service": [
+					"list"
+				],
+				"file": [
+					"exec",
+					"list",
+					"read"
+				]
+			}
+		},
+		"write": {
+			"uci": [
+				"fakehttp"
+			],
+			"file": {
+				"/usr/sbin/fakehttp-ctl": [
+					"exec"
+				],
+				"/bin/mkdir": [
+					"exec"
+				],
+				"/usr/bin/mkdir": [
+					"exec"
+				],
+				"/etc/fakehttp/payloads/*": [
+					"write",
+					"unlink"
+				],
+				"/tmp/fakehttp.log": [
+					"write",
+					"unlink"
+				]
+			},
+			"ubus": {
+				"file": [
+					"write",
+					"remove",
+					"exec"
+				]
+			}
+		}
+	}
+}
