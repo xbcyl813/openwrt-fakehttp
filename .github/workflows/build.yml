@@ -1,4 +1,4 @@
-name: Build and Release FakeSIP Packages
+name: Build and Release FakeHTTP Packages
 
 on:
   push:
@@ -32,10 +32,10 @@ jobs:
             format: "apk"
 
     steps:
-      - name: Checkout FakeSIP repository
+      - name: Checkout FakeHTTP repository
         uses: actions/checkout@v4
         with:
-          path: fakesip-src
+          path: fakehttp-src
 
       - name: Install build dependencies
         run: |
@@ -76,26 +76,26 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           REF_TYPE: ${{ github.ref_type }}
         run: |
-          SRC_ROOT="fakesip-src"
-          if [ ! -d "${SRC_ROOT}/fakesip" ] && [ -d "${SRC_ROOT}/fakesip-openwrt-full/fakesip" ]; then
-            SRC_ROOT="fakesip-openwrt-full-src"
-            mv fakesip-src/fakesip-openwrt-full "$SRC_ROOT"
+          SRC_ROOT="fakehttp-src"
+          if [ -d "${SRC_ROOT}/fakehttp" ] && [ -d "${SRC_ROOT}/luci-app-fakehttp" ]; then
+            PKG_BASE="${SRC_ROOT}"
+          elif [ -d "${SRC_ROOT}/package/fakehttp" ] && [ -d "${SRC_ROOT}/package/luci-app-fakehttp" ]; then
+            PKG_BASE="${SRC_ROOT}/package"
+          else
+            echo "未找到 fakehttp 或 luci-app-fakehttp 目录，当前目录内容："
+            ls -la "${SRC_ROOT}"
+            exit 1
           fi
 
-          test -d "${SRC_ROOT}/fakesip"
-          test -d "${SRC_ROOT}/luci-app-fakesip"
+          rm -rf sdk/package/fakehttp sdk/package/luci-app-fakehttp
+          cp -r "${PKG_BASE}/fakehttp" sdk/package/
+          cp -r "${PKG_BASE}/luci-app-fakehttp" sdk/package/
 
-          rm -rf sdk/package/fakesip sdk/package/luci-app-fakesip
-          cp -r "${SRC_ROOT}/fakesip" sdk/package/
-          cp -r "${SRC_ROOT}/luci-app-fakesip" sdk/package/
-
-          chmod -R u+rwX,go+rX sdk/package/fakesip sdk/package/luci-app-fakesip
+          chmod -R u+rwX,go+rX sdk/package/fakehttp sdk/package/luci-app-fakehttp
           for script_path in \
-            sdk/package/fakesip/files/fakesip.init \
-            sdk/package/fakesip/files/fakesip.hotplug \
-            sdk/package/fakesip/files/log_trim.sh \
-            sdk/package/fakesip/files/fakesip-ctl \
-            sdk/package/fakesip/files/fakesip-ctl.sh; do
+            sdk/package/fakehttp/files/fakehttp.init \
+            sdk/package/fakehttp/files/fakehttp-ctl.sh \
+            sdk/package/fakehttp/files/99-fakehttp.hotplug; do
             [ -f "$script_path" ] && chmod -v 0755 "$script_path" || true
           done
 
@@ -106,21 +106,21 @@ jobs:
 
           if [ -n "$TARGET_VER" ]; then
             echo "Setting PKG_VERSION to $TARGET_VER"
-            sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=${TARGET_VER}/g" sdk/package/fakesip/Makefile
-            if grep -q "^PKG_VERSION:=" sdk/package/luci-app-fakesip/Makefile; then
-              sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=${TARGET_VER}/g" sdk/package/luci-app-fakesip/Makefile
+            sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=${TARGET_VER}/g" sdk/package/fakehttp/Makefile
+            if grep -q "^PKG_VERSION:=" sdk/package/luci-app-fakehttp/Makefile; then
+              sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=${TARGET_VER}/g" sdk/package/luci-app-fakehttp/Makefile
             fi
           fi
 
           cd sdk
-          rm -rf bin/packages/ build_dir/target-*/fakesip-* build_dir/target-*/luci-app-fakesip*
+          rm -rf bin/packages/ build_dir/target-*/fakehttp* build_dir/target-*/luci-app-fakehttp*
           {
-            echo "CONFIG_PACKAGE_fakesip=m"
-            echo "CONFIG_PACKAGE_luci-app-fakesip=m"
+            echo "CONFIG_PACKAGE_fakehttp=m"
+            echo "CONFIG_PACKAGE_luci-app-fakehttp=m"
           } >> .config
           make defconfig
-          make package/fakesip/compile V=s
-          make package/luci-app-fakesip/compile V=s
+          make package/fakehttp/compile V=s
+          make package/luci-app-fakehttp/compile V=s
 
       - name: Collect built packages
         env:
@@ -133,7 +133,7 @@ jobs:
             ext="${base##*.}"
             stem="${base%.*}"
             cp "$pkg" "release_files/${stem}_ow${SDK_VER}_x86_64.${ext}"
-          done < <(find sdk/bin/ -type f \( -name "*fakesip*.ipk" -o -name "*fakesip*.apk" \) -print0)
+          done < <(find sdk/bin/ -type f \( -name "*fakehttp*.ipk" -o -name "*fakehttp*.apk" \) -print0)
           ls -lh release_files/
           test "$(ls -A release_files)"
 
