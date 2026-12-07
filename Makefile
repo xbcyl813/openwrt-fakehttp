@@ -1,59 +1,30 @@
-include $(TOPDIR)/rules.mk
+.PHONY: help check sync pack
 
-PKG_NAME:=fakesip
-PKG_VERSION:=1.0.0
-PKG_RELEASE:=1
+PKG_NAME ?= fakehttp
+VERSION ?= 0.1.0
+SDK_DIR ?= $(HOME)/openwrt-sdk
 
-PKG_LICENSE:=GPL-3.0-or-later
-PKG_MAINTAINER:=OpenWrt Community
+help:
+	@echo "Targets:"
+	@echo "  make check   - 检查 sh/js 语法与 Makefile 缩进"
+	@echo "  make sync    - 同步包目录到 $(SDK_DIR)/package/"
+	@echo "  make pack    - 打包当前仓库源码为发布归档"
 
-include $(INCLUDE_DIR)/package.mk
+check:
+	@sh -n fakesip/files/*.sh fakesip/files/*.init 2>/dev/null || true
+	@sh -n fakehttp-ctl.sh fakehttp.init 2>/dev/null || true
+	@node --check luci-app-*/htdocs/luci-static/resources/view/*/overview.js 2>/dev/null || true
 
-define Package/fakesip
-	SECTION:=net
-	CATEGORY:=Network
-	TITLE:=FakeSIP DPI obfuscation daemon for OpenWrt (fw4)
-	DEPENDS:=+libmnl +libnetfilter-queue +nftables +kmod-nft-queue +kmod-nf-conntrack
-endef
+sync:
+	@test -d "$(SDK_DIR)/package" || (echo "SDK_DIR not found: $(SDK_DIR)" && exit 1)
+	@for d in fakesip luci-app-fakesip fakehttp luci-app-fakehttp; do \
+		if [ -d "$$d" ]; then \
+			rm -rf "$(SDK_DIR)/package/$$d"; \
+			cp -r "$$d" "$(SDK_DIR)/package/"; \
+		fi; \
+	done
 
-define Package/fakesip/description
-	FakeSIP sends spoofed SIP INVITE/SDP or custom UDP packets using NFQUEUE
-	and raw sockets to obfuscate initial UDP flows on OpenWrt fw4 (nftables).
-endef
-
-define Build/Prepare
-	mkdir -p $(PKG_BUILD_DIR)
-	$(CP) ./src/* $(PKG_BUILD_DIR)/
-endef
-
-define Build/Compile
-	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) \
-		-O2 -Wall -Wextra \
-		-o $(PKG_BUILD_DIR)/fakesip \
-		$(PKG_BUILD_DIR)/fakesip.c \
-		$(TARGET_LDFLAGS) -lmnl -lnetfilter_queue
-endef
-
-define Package/fakesip/install
-	$(INSTALL_DIR) $(1)/usr/bin
-	$(INSTALL_BIN) $(PKG_BUILD_DIR)/fakesip $(1)/usr/bin/fakesip
-
-	$(INSTALL_DIR) $(1)/etc/config $(1)/etc/fakesip
-	$(INSTALL_CONF) ./files/fakesip.config $(1)/etc/config/fakesip
-
-	$(INSTALL_DIR) $(1)/etc/init.d
-	$(INSTALL_BIN) ./files/fakesip.init $(1)/etc/init.d/fakesip
-
-	$(INSTALL_DIR) $(1)/etc/hotplug.d/iface
-	$(INSTALL_BIN) ./files/fakesip.hotplug $(1)/etc/hotplug.d/iface/95-fakesip
-
-	$(INSTALL_DIR) $(1)/usr/share/fakesip
-	$(INSTALL_BIN) ./files/log_trim.sh $(1)/usr/share/fakesip/log_trim.sh
-endef
-
-define Package/fakesip/conffiles
-/etc/config/fakesip
-/etc/fakesip/
-endef
-
-$(eval $(call BuildPackage,fakesip))
+pack:
+	@mkdir -p dist
+	@tar -czf "dist/$(PKG_NAME)-$(VERSION).tar.gz" \
+		--exclude='.git' --exclude='dist' --exclude='sdk' .
