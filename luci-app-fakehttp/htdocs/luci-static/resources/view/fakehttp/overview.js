@@ -25,6 +25,23 @@ function isValidHost(host) {
 	return /^[a-zA-Z0-9.-]+$/.test(h) && h.indexOf('..') === -1 && !/^\.|\.$/.test(h);
 }
 
+function isValidCaptureTarget(raw) {
+	if (!raw || typeof raw !== 'string') return false;
+	var s = raw.trim();
+	if (!s || /\s/.test(s)) return false;
+	s = s.replace(/^https?:\/\//i, '');
+	var hostport = s.split('/')[0];
+	var parts = hostport.split(':');
+	if (parts.length > 2) return false;
+	if (!isValidHost(parts[0])) return false;
+	if (parts.length === 2) {
+		if (!/^\d+$/.test(parts[1])) return false;
+		var p = parseInt(parts[1], 10);
+		if (p < 1 || p > 65535) return false;
+	}
+	return true;
+}
+
 function validatePortList(val) {
 	if (!val || !val.trim()) return true;
 	var parts = val.trim().split(/[\s,;，；]+/).filter(Boolean);
@@ -626,9 +643,10 @@ return view.extend({
 		var oCustomList = s.taboption('payloads', form.DynamicList, 'custom_payload', _('已选二进制载荷文件路径列表（支持多条轮换）'));
 		oCustomList.description = _('可配置多个 1~1200 字节的二进制载荷文件路径，按顺序循环轮换。');
 
-		var tplPanel = s.taboption('payloads', form.DummyValue, '_tpl_mgr', _('载荷列表与二进制上传'));
+		var tplPanel = s.taboption('payloads', form.DummyValue, '_tpl_mgr', _('载荷列表与二进制抓取/上传'));
 		tplPanel.render = function () {
 			var container = E('div', {});
+			var lastCaptureFeedback = null;
 
 			function renderPayloadManager() {
 				var newNameInput = E('input', {
@@ -842,6 +860,95 @@ return view.extend({
 					].concat(tableRows))
 				]);
 
+				/* ---- 抓取二进制 payload 区域 ---- */
+				var captureTargetInput = E('input', {
+					'type': 'text',
+					'class': 'cbi-input-text',
+					'placeholder': _('目标域名或 URL，如：speedtest.189.cn 或 https://cloud.189.cn'),
+					'style': 'width:290px;margin-right:6px;'
+				});
+				var captureModeSelect = E('select', {
+					'class': 'cbi-input-select',
+					'style': 'width:155px;margin-right:6px;'
+				}, [
+					E('option', { 'value': 'auto' }, _('自动探测 (HTTPS优先)')),
+					E('option', { 'value': 'https' }, _('HTTPS (TLS ClientHello)')),
+					E('option', { 'value': 'http' }, _('HTTP (GET 首包)'))
+				]);
+				var captureNameInput = E('input', {
+					'type': 'text',
+					'class': 'cbi-input-text',
+					'placeholder': _('保存文件名（可选，自动加 .bin）'),
+					'style': 'width:190px;margin-right:6px;'
+				});
+				var captureStatusBox = E('div', { 'style': 'margin-top:8px;' });
+				if (lastCaptureFeedback) {
+					dom.content(captureStatusBox, E('div', {
+						'class': 'alert-message ' + (lastCaptureFeedback.ok ? 'success' : 'error')
+					}, lastCaptureFeedback.message));
+				}
+
+				var captureBtn = E('button', {
+					'type': 'button',
+					'class': 'btn cbi-button cbi-button-apply',
+					'click': function () {
+						var target = (captureTargetInput.value || '').trim();
+						var mode = captureModeSelect.value || 'auto';
+						var customName = (captureNameInput.value || '').trim();
+
+						if (!isValidCaptureTarget(target)) {
+							ui.addNotification(null, E('p', {}, _('请输入合法的目标域名或 URL（如 speedtest.189.cn 或 https://example.com:8443）。')), 'error');
+							return;
+						}
+
+						captureBtn.disabled = true;
+						captureTargetInput.disabled = true;
+						captureModeSelect.disabled = true;
+						captureNameInput.disabled = true;
+						var origText = captureBtn.textContent;
+						captureBtn.textContent = _('正在测试并抓取...');
+						dom.content(captureStatusBox, E('div', { 'class': 'alert-message info' },
+							_('正在执行域名解析、连通性测试与本地首包捕获，请稍候...')));
+
+						fs.exec(CTL_BIN, ['capture-payload', target, mode, customName]).then(function (res) {
+							var parsed = null;
+							try {
+								parsed = JSON.parse((res && res.stdout) || '{}');
+							} catch (e) {}
+
+							if (!parsed || typeof parsed.ok === 'undefined') {
+								lastCaptureFeedback = {
+									ok: false,
+									message: _('抓取脚本返回异常：') + ((res && (res.stderr || res.stdout)) || _('无输出'))
+								};
+							} else {
+								lastCaptureFeedback = {
+									ok: !!parsed.ok,
+									message: parsed.message || (parsed.ok ? _('抓取成功。') : _('抓取失败。'))
+								};
+							}
+
+							return fs.list(PAYLOAD_DIR).catch(function () { return uploadedFiles; });
+						}).then(function (files) {
+							uploadedFiles = Array.isArray(files) ? files : uploadedFiles;
+							renderPayloadManager();
+						}).catch(function (err) {
+							lastCaptureFeedback = {
+								ok: false,
+								message: _('执行抓取失败：') + (err && err.message ? err.message : err)
+							};
+							renderPayloadManager();
+						}).finally(function () {
+							captureBtn.disabled = false;
+							captureTargetInput.disabled = false;
+							captureModeSelect.disabled = false;
+							captureNameInput.disabled = false;
+							captureBtn.textContent = origText;
+						});
+					}
+				}, _('测试并抓取'));
+
+				/* ---- 本地上传二进制文件区域 ---- */
 				var fileInput = E('input', { 'type': 'file', 'style': 'margin-right:8px;' });
 				var uploadBtn = E('button', {
 					'type': 'button',
@@ -890,12 +997,17 @@ return view.extend({
 					}
 				}, _('上传二进制载荷 (-b)'));
 
+				var activeCustomList = getUciArray('config', 'custom_payload');
 				var fileListNodes = uploadedFiles.map(function (item) {
 					if (!item || item.type !== 'file') return null;
 					var fpath = PAYLOAD_DIR + '/' + item.name;
-					return E('li', { 'style': 'margin-bottom:4px;' }, [
+					var isInRotation = activeCustomList.indexOf(fpath) !== -1;
+					return E('li', { 'style': 'margin-bottom:6px;' }, [
 						E('code', {}, fpath),
 						E('span', {}, ' (' + item.size + ' bytes) '),
+						isInRotation
+							? E('span', { 'style': 'color:#2e7d32;font-weight:bold;margin-left:4px;' }, _('[已加入轮换]'))
+							: E('span', {}, ''),
 						E('button', {
 							'type': 'button',
 							'class': 'btn cbi-button cbi-button-apply',
@@ -942,10 +1054,17 @@ return view.extend({
 
 				dom.content(container, [
 					mergedPayloadBox,
-					E('div', { 'style': 'margin-top:16px;padding-top:10px;border-top:1px solid #ddd;' }, [
-						E('h4', {}, _('自定义二进制载荷上传 (-b，1 ~ 1200 字节，支持多文件轮换)')),
+					E('div', { 'style': 'margin-top:16px;padding-top:12px;border-top:1px solid #ddd;' }, [
+						E('h4', {}, _('抓取二进制 payload（连通性测试 + 本地抓取真实首包）')),
+						E('div', { 'class': 'cbi-value-description', 'style': 'margin-bottom:8px;' },
+							_('输入目标域名后，路由器将先进行连通性测试，再抓取真实 TLS ClientHello 或 HTTP 首包（1~1200 字节）并存入 /etc/fakehttp/payloads/。')),
+						E('div', {}, [captureTargetInput, captureModeSelect, captureNameInput, captureBtn]),
+						captureStatusBox
+					]),
+					E('div', { 'style': 'margin-top:16px;padding-top:12px;border-top:1px solid #ddd;' }, [
+						E('h4', {}, _('二进制载荷文件列表与本地上传（/etc/fakehttp/payloads · 1~1200 字节）')),
 						E('div', {}, [fileInput, uploadBtn]),
-						E('ul', { 'style': 'margin-top:8px;' }, fileListNodes.length ? fileListNodes : [E('li', {}, _('暂无已上传的二进制载荷文件。'))])
+						E('ul', { 'style': 'margin-top:8px;' }, fileListNodes.length ? fileListNodes : [E('li', {}, _('暂无二进制载荷文件，可通过上方“测试并抓取”或手动上传生成。'))])
 					])
 				]);
 			}
