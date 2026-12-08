@@ -21,6 +21,9 @@
 				],
 				"/etc/fakehttp/payloads": [
 					"list"
+				],
+				"/etc/fakehttp/payloads/*": [
+					"read"
 				]
 			},
 			"ubus": {
@@ -47,6 +50,9 @@
 				],
 				"/usr/bin/mkdir": [
 					"exec"
+				],
+				"/etc/fakehttp/payloads": [
+					"write"
 				],
 				"/etc/fakehttp/payloads/*": [
 					"write",
