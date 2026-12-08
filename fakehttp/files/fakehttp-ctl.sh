@@ -100,6 +100,8 @@ cleanup_fw4_rules() {
 apply_fw4_rules() {
 	local enabled skipfw bypass_lan exclude_ports fwmark fwmask nfqnum ip_family direction alliface
 	local port_set_expr="" ifaces_nft="" do_in=0 do_out=0
+	local lan4_set="{ 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 }"
+	local lan6_set="{ ::/127, ::ffff:0:0/96, 64:ff9b::/96, 64:ff9b:1::/48, 2002::/16, fc00::/7, fe80::/10 }"
 
 	load_fh_config
 	config_get_bool enabled config enabled 0
@@ -155,8 +157,17 @@ apply_fw4_rules() {
 			echo "    ip saddr 224.0.0.0/3 return;"
 			echo "    ip daddr 224.0.0.0/3 return;"
 			if [ "$bypass_lan" -eq 1 ]; then
-				echo "    ip saddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } return;"
-				echo "    ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } return;"
+				case "$direction" in
+					outbound)
+						echo "    ip daddr $lan4_set return;"
+						;;
+					inbound)
+						echo "    ip saddr $lan4_set return;"
+						;;
+					both|*)
+						echo "    ip saddr $lan4_set ip daddr $lan4_set return;"
+						;;
+				esac
 			fi
 			if [ "$alliface" -eq 0 ]; then
 				if [ -z "$ifaces_nft" ]; then
@@ -191,8 +202,17 @@ apply_fw4_rules() {
 			echo "    ip6 saddr ff00::/8 return;"
 			echo "    ip6 daddr ff00::/8 return;"
 			if [ "$bypass_lan" -eq 1 ]; then
-				echo "    ip6 saddr { ::/127, ::ffff:0:0/96, 64:ff9b::/96, 64:ff9b:1::/48, 2002::/16, fc00::/7, fe80::/10 } return;"
-				echo "    ip6 daddr { ::/127, ::ffff:0:0/96, 64:ff9b::/96, 64:ff9b:1::/48, 2002::/16, fc00::/7, fe80::/10 } return;"
+				case "$direction" in
+					outbound)
+						echo "    ip6 daddr $lan6_set return;"
+						;;
+					inbound)
+						echo "    ip6 saddr $lan6_set return;"
+						;;
+					both|*)
+						echo "    ip6 saddr $lan6_set ip6 daddr $lan6_set return;"
+						;;
+				esac
 			fi
 			if [ "$alliface" -eq 0 ]; then
 				if [ -z "$ifaces_nft" ]; then
